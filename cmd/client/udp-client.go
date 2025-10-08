@@ -1,4 +1,5 @@
-package main
+// Package services Server/Client services
+package services
 
 import (
 	"fmt"
@@ -9,7 +10,7 @@ import (
 	"time"
 )
 
-func main() {
+func UDPClient() {
 	args := os.Args[1:]
 
 	if len(args) < 4 {

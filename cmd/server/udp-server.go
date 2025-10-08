@@ -109,7 +109,7 @@ func main() {
 					Totaltime:   totalTime.String(),
 					MaxTime:     0,
 					MinTime:     0,
-					AverageTime: fmt.Sprintf("%0.4f ms", avg),
+					AverageTime: fmt.Sprintf("%0.4fms", avg),
 					NMessages:   nMessages,
 					NErrors:     nErrors,
 				}
