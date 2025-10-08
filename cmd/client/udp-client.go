@@ -2,51 +2,47 @@
 package main
 
 import (
+	"flag"
 	"fmt"
 	"log"
 	"net"
-	"os"
-	"strconv"
 	"time"
 )
 
+const (
+	networktype = "udp4"
+)
+
 func main() {
-	args := os.Args[1:]
-
-	if len(args) < 4 {
-		log.Fatal("Usage: udpclient <ip> <port> <hz> <s>")
-	}
-
-	// Check input
-	hz, err := strconv.ParseUint(args[2], 10, 0)
-	if err != nil {
-		log.Fatalf("Error when converting hz argument [%s] : %s\n", args[2], err)
-	}
-
-	pTime, err := strconv.ParseUint(args[3], 10, 0)
-	if err != nil {
-		log.Fatalf("Error when converting profile time argument [%s] : %s\n", args[3], err)
-	}
+	var hz, pTime, port, msgsize uint
+	var ipaddr string
+	flag.StringVar(&ipaddr, "a", "127.0.0.1", "Receiver address")
+	flag.UintVar(&port, "p", 8080, "Receiver port")
+	flag.UintVar(&hz, "f", 100, "Send frequency [Hz]")
+	flag.UintVar(&pTime, "t", 10, "Time to run test for [s]")
+	flag.UintVar(&msgsize, "s", 24, "Number of bytes to send")
+	flag.Parse()
 
 	// Connect
-	fmt.Printf("Attempting connect to server at %s:%s\n", args[0], args[1])
+	fulladdr := fmt.Sprintf("%s:%d", ipaddr, port)
+	fmt.Println("Server at ", fulladdr)
 
-	srvaddr := fmt.Sprintf("%s:%s", string(args[0]), string(args[1]))
-	addr, err := net.ResolveUDPAddr("udp4", srvaddr)
+	addr, err := net.ResolveUDPAddr(networktype, fulladdr)
 	if err != nil {
-		log.Fatalf("Could not find server at %s : %s\n", srvaddr, err)
+		log.Fatal("Resolve addr error: ", err)
 	}
 
-	fmt.Printf("Found server, attemtping connect...\n")
-	conn, err := net.DialUDP("udp4", nil, addr)
+	fmt.Printf("Success, connecting...")
+	conn, err := net.DialUDP(networktype, nil, addr)
 	if err != nil {
 		log.Fatal("Could not connect!")
 	}
-	fmt.Println("Connected to ", conn.RemoteAddr().String())
+	fmt.Println("Connected successful at ", conn.RemoteAddr().String())
+
 	defer conn.Close()
 
 	// Do the profiling
-	period := time.Second / time.Duration(hz)
+	period := time.Second / time.Duration(hz) // Calculate period
 	fmt.Printf("Profiling at %v Hz (%v) for %v s\n", hz, period, pTime)
 
 	ticker := time.NewTicker(period)
@@ -56,7 +52,7 @@ func main() {
 	endTime := time.Now().Add(time.Duration(pTime) * time.Second)
 
 	nMessage := 0
-	buffer := make([]byte, 24)
+	buffer := make([]byte, msgsize)
 	for range ticker.C {
 		// Profilng done
 		if time.Now().After(endTime) {
@@ -67,22 +63,6 @@ func main() {
 
 			break
 		}
-
-		// Wait for response
-		/*
-								rcvBuffer := make([]byte, 64)
-								conn.SetReadDeadline(time.Now().Add(time.Second * 5))
-								n, err := conn.Read(rcvBuffer)
-								if err != nil {
-									log.Print("Did not get response in time!")
-								} else {
-									response := string(rcvBuffer[:n])
-									if response != "OK" {
-										log.Print("Did not get correct response after profiling: ", response)
-									}
-								}
-			}
-		*/
 
 		conn.SetWriteDeadline(time.Now().Add(time.Second * 10))
 		_, err := conn.Write(buffer)
