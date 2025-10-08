@@ -32,12 +32,12 @@ func main() {
 		log.Fatal("Resolve addr error: ", err)
 	}
 
-	fmt.Printf("Success, connecting...")
+	fmt.Printf("Success, connecting...\n")
 	conn, err := net.DialUDP(networktype, nil, addr)
 	if err != nil {
 		log.Fatal("Could not connect!")
 	}
-	fmt.Println("Connected successful at ", conn.RemoteAddr().String())
+	fmt.Println("Connecteion successful at ", conn.RemoteAddr().String())
 
 	defer conn.Close()
 
@@ -51,30 +51,29 @@ func main() {
 
 	endTime := time.Now().Add(time.Duration(pTime) * time.Second)
 
+	// Worker
 	nMessage := 0
-	buffer := make([]byte, msgsize)
+	nErrors := 0
+	buffer := make([]byte, msgsize) // Pre-allocate send buffer
 	for range ticker.C {
 		// Profilng done
 		if time.Now().After(endTime) {
-			_, err := conn.Write([]byte("STOP"))
-			if err != nil {
-				log.Fatal("Error when sending err msg: ", err)
-			}
-
+			conn.Write([]byte("STOP"))
 			break
 		}
 
+		// Do write
 		conn.SetWriteDeadline(time.Now().Add(time.Second * 10))
 		_, err := conn.Write(buffer)
-		nMessage++
+		// Handle errors
 		if err != nil {
-			if netErr, ok := err.(net.Error); ok && netErr.Timeout() {
-				log.Fatal("Timeout, stopping...")
-			} else {
-				log.Print("Err N: ", nMessage)
-			}
+			nErrors++
+			continue
 		}
+
+		nMessage++
 	}
 
-	fmt.Println("Profiling done, Bye!")
+	fmt.Printf("Profiling done. Sent %d messages with %d errors\n", nMessage, nErrors)
+	fmt.Println("Bye!")
 }
